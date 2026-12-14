@@ -24,7 +24,7 @@ The package covers three settings:
   - [Explaining MMD](#explaining-mmd)
   - [Explaining HSIC](#explaining-hsic)
 - [Options](#options)
-- [Reproducing the Experiments](#reproducing-the-experiments)
+- [Development](#development)
 - [Repository Structure](#repository-structure)
 - [Citation](#citation)
 
@@ -37,19 +37,6 @@ pip install pkexshapley
 ```
 
 The package depends only on `numpy`, `scipy`, `scikit-learn` and `joblib`, and requires Python 3.10 or later.
-
-### From source, with the experiments
-
-To run the demo notebooks and reproduce the paper's experiments, clone the repository and install the
-environment with [uv](https://docs.astral.sh/uv/):
-
-```bash
-git clone https://github.com/Majeed7/PKeX-Shapley.git
-cd PKeX-Shapley
-uv sync              # creates .venv with the package (editable) and all experiment dependencies
-uv run pytest        # run the tests
-uv run python compare_shapley_bruteforce.py
-```
 
 ---
 
@@ -131,25 +118,18 @@ Other arguments:
 
 ---
 
-## Reproducing the Experiments
+## Development
 
-After `uv sync`, run each script from the repository root with `uv run python <script>`.
+The project is managed with [uv](https://docs.astral.sh/uv/):
 
-| Script | Experiment | Output |
-|---|---|---|
-| `compare_shapley_bruteforce.py` | Runtime and accuracy of PKeX-Shapley against brute-force enumeration | `results/` |
-| `bench_esp_stability.py` | Numerical stability of the different ESP algorithms | console |
-| `localexp_synthesized.py` | Local explanations on synthetic data, compared with KernelSHAP, LIME, MAPLE, GEMFIX and BiShapley | `results/syn/` |
-| `localexp_fd.py` | Local explanations on real datasets and the runtime study | `results/fd/` |
-| `hypothesis_testing.py`, `hypothesis_testing_replication.py` | Explaining MMD two-sample tests | `results/mmd/` |
-| `hsic_fs.py` | HSIC-based feature selection on real datasets | `fs_importance.xlsx` |
-| `incremental_addingfeatures.py` | Predictive performance as the top-ranked features are added one at a time | `results/` |
+```bash
+git clone https://github.com/Majeed7/PKeX-Shapley.git
+cd PKeX-Shapley
+uv sync          # creates .venv with the package (editable), pytest and the notebook dependencies
+uv run pytest    # run the tests
+```
 
-**Data.** Some datasets are downloaded automatically from OpenML or UCI. Others are read from local files
-in `data/` (for example `data/breastcancer.csv.gz`, `data/pol.csv.gz` and `data/ionosphere.mat`). The
-`data/` and `trained_models/` folders are not tracked in this repository. See
-[`utils/real_datasets.py`](https://github.com/Majeed7/PKeX-Shapley/blob/main/utils/real_datasets.py) for the
-full list of datasets and the files each one expects.
+The demo notebooks use the `.venv` kernel that `uv sync` creates.
 
 ---
 
@@ -162,10 +142,7 @@ src/pkexshapley/       # The pip-installable package
   hsic.py              # HSICExplainer
   esp.py               # ESPComputer: elementary symmetric polynomial algorithms
 tests/                 # pytest suite (fast vs. brute-force Shapley values, ESP agreement)
-otherexplainers/       # Baselines used in the experiments: BiShapley, GEMFIX, MAPLE
-utils/                 # Dataset loaders, SVM training, synthetic data generators
 demo_*.ipynb           # Demo notebooks
-*.py                   # Experiment scripts (see above)
 pyproject.toml, uv.lock
 ```
 

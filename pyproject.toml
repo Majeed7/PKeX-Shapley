@@ -38,27 +38,16 @@ Issues = "https://github.com/Majeed7/PKeX-Shapley/issues"
 dev = [
     "pytest>=8",
 ]
-# Dependencies of the paper's experiment scripts and demo notebooks.
-# Not part of the published package.
-experiments = [
+# Dependencies of the demo notebooks. Not part of the published package.
+notebooks = [
     "matplotlib>=3.9",
     "seaborn>=0.13",
-    "pandas>=2.2",
-    "openpyxl>=3.1",
-    # otherexplainers/gemfix.py uses private shap APIs, so keep shap pinned.
-    "shap==0.47.1",
-    "lime>=0.2.0.1",
-    "ucimlrepo>=0.0.7",
-    "optuna>=4.2",
-    "pyHSICLasso>=1.4.2",
-    "imbalanced-learn>=0.12",
-    "tqdm>=4.67",
-    "dill>=0.3.9",
+    "shap>=0.47",
     "ipykernel>=6",
 ]
 
 [tool.uv]
-default-groups = ["dev", "experiments"]
+default-groups = ["dev", "notebooks"]
 
 [build-system]
 requires = ["uv_build>=0.12.13,<0.13.0"]
