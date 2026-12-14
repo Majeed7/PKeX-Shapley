@@ -1,12 +1,17 @@
-# PKeX-Shapley: Amortized Linear-time Exact Shapley Values for Product-Kernel Methods
+# PKeX-Shapley: Amortized Linear-time Exact Shapley Value for Product-Kernel Methods
 
-Official code for the **NeurIPS** paper **"Linear-time Exact Shapley Values for Product-Kernel Methods"**.
+Official code for the NeurIPS 2026 paper
+**[Amortized Linear-time Exact Shapley Value for Product-Kernel Methods](https://neurips.cc/virtual/2026/loc/paris/poster/149276)**
+by Majid Mohammadi, Siu Lun (Alan) Chau and Krikamol Muandet.
 
 PKeX-Shapley computes **exact** Shapley values for any model or statistic built on a **product kernel**,
 `k(x, x') = k_1(x_1, x'_1) · k_2(x_2, x'_2) · … · k_d(x_d, x'_d)` (for example, the RBF kernel).
-It does not sample coalitions or fit a surrogate model. Instead, it uses the product structure to rewrite the
-sum over all 2^d coalitions in terms of elementary symmetric polynomials of the per-feature kernel values,
-so it runs in time polynomial in the number of features `d` rather than exponential.
+Removing a feature replaces its kernel factor with the multiplicative identity 1 (a *neutral factor*), which gives
+a value function that needs no background data, sampling or density estimation. The method does not sample
+coalitions or fit a surrogate model. Instead, it uses the product structure to rewrite the
+sum over all 2^d coalitions in terms of elementary symmetric polynomials of the per-feature kernel values.
+Shared recursions then give the Shapley values of all `d` features together in time quadratic in `d`
+(amortized linear time per feature), rather than exponential.
 
 The package covers three settings:
 
@@ -26,6 +31,7 @@ The package covers three settings:
 - [Options](#options)
 - [Development](#development)
 - [Repository Structure](#repository-structure)
+- [License](#license)
 - [Citation](#citation)
 
 ---
@@ -107,7 +113,7 @@ All three explainers share these keyword arguments:
 
 | Argument | Default | Description |
 |---|---|---|
-| `value_function` | `"observational"` | The cooperative game being explained. `"observational"` is the value function used in the paper, where features outside the coalition are replaced by their empirical kernel expectations. The alternative baseline/masking game is `"masking"` for `RBFLocalExplainer` and `"baseline"` for `MMDExplainer`/`HSICExplainer`. |
+| `value_function` | `"neutral_factor"` | The cooperative game being explained. `"neutral_factor"` is the paper's value function: an absent feature's kernel factor is replaced by 1. `RBFLocalExplainer` and `HSICExplainer` also accept `"interventional"`, which replaces it by its empirical marginal mean instead; this equals the interventional value function when the absent features are independent. |
 | `esp_method` | `"quadratic"` | The algorithm for the elementary symmetric polynomials: `"quadratic"` (scaled recursion, the default), `"chebyshev"`, `"fft"` or `"fft_log"`. All four give the same result up to numerical precision. |
 | `esp_kwargs` | `{}` | Extra arguments passed to `pkexshapley.ESPComputer`. |
 
@@ -115,6 +121,11 @@ Other arguments:
 
 - `MMDExplainer`: `gamma` (RBF bandwidth) and `estimation_type` (`"U"` or `"V"` statistic).
 - `HSICExplainer`: `gamma_x`, `gamma_y` and `kernel_y`. For classification targets, a delta kernel is used on `y`.
+  HSIC is normalized by 1/(n−1)², as in the paper.
+
+The Shapley values always sum to `v(D) − v(∅)`. For `MMDExplainer` and `HSICExplainer` this is the MMD or HSIC
+estimate itself. For `RBFLocalExplainer` with the neutral factor it is the prediction `f(x)` minus
+`b + Σᵢ αᵢ`, where `b` is the model's intercept and `αᵢ` its dual coefficients.
 
 ---
 
@@ -148,15 +159,21 @@ pyproject.toml, uv.lock
 
 ---
 
+## License
+
+MIT. See [LICENSE](https://github.com/Majeed7/PKeX-Shapley/blob/main/LICENSE).
+
+---
+
 ## Citation
 
 If you use this code, please cite:
 
 ```bibtex
-@inproceedings{pkexshapley,
-  title     = {Linear-time Exact Shapley Values for Product-Kernel Methods},
-  author    = {TODO},
+@inproceedings{mohammadi2026amortized,
+  title     = {Amortized Linear-time Exact Shapley Value for Product-Kernel Methods},
+  author    = {Mohammadi, Majid and Chau, Siu Lun and Muandet, Krikamol},
   booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
-  year      = {TODO}
+  year      = {2026}
 }
 ```

@@ -6,6 +6,8 @@ from joblib import Parallel, delayed, parallel_config
 
 from .esp import ESPComputer
 
+VALUE_FUNCTIONS = ("neutral_factor",)
+
 class MMDExplainer:
     def __init__(self, X, Z, **kwargs):
         """
@@ -25,10 +27,11 @@ class MMDExplainer:
         self.estimation_type = kwargs.get("estimation_type", "U")
 
         # Value function selection
-        # - "observational" (default): interventional value function with empirical expectations
-        #   c_j^P, c_j^Q, c_j^{PQ} and C_{-j} factors (as in the paper).
-        # - "baseline": legacy mode matching the earlier implementation (baseline = 1).
-        self.value_function = kwargs.get("value_function", "observational")
+        # - "neutral_factor" (default): the paper's value function (Theorem 6).
+        #   An absent feature's kernel factor is replaced by the multiplicative
+        #   identity 1, so v(S) is the MMD estimate computed with the sub-kernel k_S.
+        # An interventional variant is not available yet: see _explain_interventional.
+        self.value_function = kwargs.get("value_function", "neutral_factor")
 
         # ESP implementation selection (uses explainer/esp.py)
         self.esp_method = kwargs.get("esp_method", "quadratic")
@@ -67,13 +70,13 @@ class MMDExplainer:
         
         self.mu = self.precompute_mu(self.d)
 
-        if self.value_function not in {"observational", "baseline"}:
-            raise ValueError(f"Unknown value_function: {self.value_function}")
-
-        # Empirical constants for observational/interventional value function.
-        # These are used only when value_function == "observational".
-        if self.value_function == "observational":
-            self._precompute_c_constants()
+        if self.value_function == "interventional":
+            raise NotImplementedError(
+                "value_function='interventional' is not yet available for MMDExplainer; "
+                "use the default 'neutral_factor'."
+            )
+        if self.value_function not in VALUE_FUNCTIONS:
+            raise ValueError(f"value_function must be one of {VALUE_FUNCTIONS}, got {self.value_function!r}")
 
     def compute_median_heuristic(self, X, Z=None):
         if Z is None:
@@ -123,7 +126,7 @@ class MMDExplainer:
         raise ValueError(f"Unknown estimation_type: {estimation_type}")
 
     def _precompute_c_constants(self) -> None:
-        """Precompute c_j and C_{-j} factors for the observational/interventional value function."""
+        """Precompute c_j and C_{-j} factors for the (disabled) interventional value function."""
         # c_j^P, c_j^Q depend on within-sample estimator (U or V).
         self.cP = np.array([self._pair_mean(K, self.estimation_type) for K in self.KXs], dtype=np.float64)
         self.cQ = np.array([self._pair_mean(K, self.estimation_type) for K in self.KZs], dtype=np.float64)
@@ -147,7 +150,7 @@ class MMDExplainer:
         self.CminusP = self.CminusPQ
         self.CminusQ = self.CminusPQ
 
-        # Baseline (null coalition) value v(∅) for the observational/interventional game.
+        # Null coalition value v(∅) for the interventional game.
         # For an empty set S, k_S ≡ 1, so the empirical U/V averages are 1.
         self.null_game = float(self.CP_total + self.CQ_total - 2.0 * self.CPQ_total)
     
@@ -157,8 +160,13 @@ class MMDExplainer:
         return np.stack([K[tri_i, tri_j] for K in Ks], axis=1).astype(np.float64)
 
     def explain(self):
-        # Legacy implementation (baseline = 1) kept for backward compatibility.
-        if self.value_function == "baseline":
+        """Compute the Shapley value of each feature's contribution to the MMD estimate.
+
+        Returns:
+            np.ndarray of shape (d,). The values sum to the MMD estimate
+            (U- or V-statistic, depending on ``estimation_type``).
+        """
+        if self.value_function == "neutral_factor":
             triX_i, triX_j = np.triu_indices(self.n, k=1)
             triZ_i, triZ_j = np.triu_indices(self.m, k=1)
 
@@ -190,8 +198,16 @@ class MMDExplainer:
 
             return shapley
 
+        return self._explain_interventional()
+
+    def _explain_interventional(self):
+        # DISABLED (not reachable from the public API).
+        # This interventional variant does not yet satisfy efficiency: the Shapley
+        # values do not sum to v(D) - v(∅). _precompute_c_constants overwrites
+        # cP/cQ with cPQ but keeps CP_total/CQ_total from the original cP/cQ.
+        # Kept for future work; call self._precompute_c_constants() first.
         # ------------------------------------------------------------
-        # Observational value function (paper):
+        # Interventional value function:
         # Uses c_j and C_{-j} factors, and (k_j - c_j) rather than (k_j - 1).
         # Uses ESPComputer on per-pair kernel values (treating each pair as a "sample").
         # Exploits symmetry: sums over i!=j computed from upper triangle.
@@ -206,7 +222,7 @@ class MMDExplainer:
         Kpairs_Z = self._gather_pairwise_feature_values(self.KZs, triZ_i, triZ_j)
         Kpairs_XZ = np.stack([K.reshape(-1) for K in self.KXZs], axis=1).astype(np.float64)
 
-        # IMPORTANT: In the observational/interventional value function,
+        # IMPORTANT: In the interventional value function,
         # the complement-product factor C_{D\(S∪{q})} varies with S. This yields
         # ESPs over normalized feature-kernels k_l / c_l for l != q.
         # We normalize all feature columns; feature q is excluded inside omega anyway.
@@ -267,7 +283,7 @@ if __name__ == "__main__":
     n = 500
     X = np.random.multivariate_normal(mean=[8, 3, 7, 5, 1], cov=np.eye(5), size=3000)
     Z = np.random.multivariate_normal(mean=[5, 3, 2, 5, 6], cov=np.eye(5), size=3000)
-    explainer = MMDExplainer(X=X, Z=Z, estiamtion_type="V")
+    explainer = MMDExplainer(X=X, Z=Z, estimation_type="V")
     sv = explainer.explain()
     print("MMD Shapley Values:", sv)
     print("Sum of Shapley values:", np.sum(sv))

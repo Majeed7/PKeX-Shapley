@@ -7,6 +7,8 @@ from sklearn.utils.multiclass import type_of_target
 
 from .esp import ESPComputer
 
+VALUE_FUNCTIONS = ("neutral_factor", "interventional")
+
 class HSICExplainer:
     def __init__(self, X, y, **kwargs):
         """
@@ -27,11 +29,14 @@ class HSICExplainer:
         self.y = self.y.reshape(-1, 1)
         self.n, self.d = self.X.shape
 
-        # Value function selection
-        # - "observational" (default): interventional value function from the paper
-        #   v(S) = C_{-S} * (1/n^2) tr(K_S H L H), where c_j = E[k_j(X_j,X'_j)] and C_{-S}=prod_{j notin S} c_j.
-        # - "baseline1": legacy baseline=1 game used in the previous implementation.
-        self.value_function = kwargs.get("value_function", "observational")
+        # Value function selection (HSIC normalized by 1/(n-1)^2, as in the paper):
+        # - "neutral_factor" (default): the paper's value function (Theorem 8).
+        #   An absent feature's kernel matrix is replaced by the all-ones matrix:
+        #   v(S) = (n-1)^{-2} tr(HLH K_S).
+        # - "interventional": an absent feature's kernel matrix is replaced by its
+        #   empirical mean c_j = E[k_j(X_j, X'_j)]:
+        #   v(S) = C_{-S} (n-1)^{-2} tr(HLH K_S), with C_{-S} = prod_{j notin S} c_j.
+        self.value_function = kwargs.get("value_function", "neutral_factor")
 
         # ESP implementation selection (uses explainer/esp.py)
         self.esp_method = kwargs.get("esp_method", "quadratic")
@@ -63,13 +68,14 @@ class HSICExplainer:
         self.HLH = self.H @ self.L @ self.H
         
         self.K = np.prod(np.array(self.Ks), axis=0)
-        self.total_HSIC = np.trace(self.HLH @ self.K) / (self.n) ** 2
+        # Biased empirical HSIC with the paper's normalization (n-1)^{-2}.
+        self.total_HSIC = np.trace(self.HLH @ self.K) / (self.n - 1) ** 2
 
-        # For the observational game, precompute c_j, C and the corresponding null-game value.
-        if self.value_function not in {"observational", "baseline1"}:
-            raise ValueError(f"Unknown value_function: {self.value_function}")
+        if self.value_function not in VALUE_FUNCTIONS:
+            raise ValueError(f"value_function must be one of {VALUE_FUNCTIONS}, got {self.value_function!r}")
 
-        if self.value_function == "observational":
+        # For the interventional game, precompute c_j, C and the corresponding null-game value.
+        if self.value_function == "interventional":
             self._precompute_c_constants()
         else:
             self.c = None
@@ -80,7 +86,7 @@ class HSICExplainer:
         self.mu = self.precompute_mu(self.d)
 
     def _precompute_c_constants(self) -> None:
-        """Precompute c_j and C for the observational/interventional HSIC value function.
+        """Precompute c_j and C for the interventional HSIC value function.
 
         We estimate c_j = E[k_j(X_j, X'_j)] using the empirical distribution (with replacement),
         which corresponds to averaging all entries of the feature kernel matrix K_j.
@@ -89,10 +95,10 @@ class HSICExplainer:
         eps = 1e-300
         self.C_total = float(np.prod(np.maximum(self.c, eps)))
 
-        # Baseline (null coalition) value v(∅) = C * (1/n^2) tr(J HLH).
+        # Null coalition value v(∅) = C (n-1)^{-2} tr(J HLH).
         # With centering, 1^T HLH 1 = 0, so this should be (numerically) ~0.
         ones = np.ones((self.n, 1), dtype=np.float64)
-        self.null_game = float(self.C_total * (ones.T @ self.HLH @ ones).item() / (self.n**2))
+        self.null_game = float(self.C_total * (ones.T @ self.HLH @ ones).item() / (self.n - 1) ** 2)
 
     def _compute_feature_kernels(self):
         """Compute RBF kernel matrix for each feature using median heuristic.
@@ -284,21 +290,23 @@ class HSICExplainer:
         # Build per-entry feature values matrix of shape (num_entries, d)
         K_samples = np.stack([Kj[tri_i, tri_j] for Kj in self.Ks], axis=1).astype(np.float64)
 
-        if self.value_function == "baseline1":
+        if self.value_function == "neutral_factor":
+            # phi_j = (n-1)^{-2} tr( HLH ((K_j - 1) ⊙ sum_q mu(q) e_q(K_{-j})) )
             Omega = self._esp.compute_weight_vectors(K_samples)
+            prefactor = 1.0 / float((self.n - 1) ** 2)
             shapley = np.zeros(self.d, dtype=np.float64)
             for j in range(self.d):
                 A_samples = (K_samples[:, j] - 1.0) * Omega[:, j]
-                shapley[j] = float(np.sum(weights * B_samples * A_samples))
+                shapley[j] = prefactor * float(np.sum(weights * B_samples * A_samples))
             return shapley
 
-        # Observational/interventional value function from the paper:
+        # Interventional value function:
         # tilde{K}_j = K_j / c_j, C = prod_j c_j
-        # phi_j = (C/n^2) * tr( HLH * ( (tildeK_j - 1) ⊙ sum_q mu(q) e_q(tildeK_{-j}) ) )
+        # phi_j = C (n-1)^{-2} tr( HLH ((tildeK_j - 1) ⊙ sum_q mu(q) e_q(tildeK_{-j})) )
         K_tilde_samples = K_samples / self.c[None, :]
         Omega = self._esp.compute_weight_vectors(K_tilde_samples)
 
-        prefactor = float(self.C_total) / float(self.n**2)
+        prefactor = float(self.C_total) / float((self.n - 1) ** 2)
         shapley = np.zeros(self.d, dtype=np.float64)
         for j in range(self.d):
             # Compute elementwise contributions and reduce to the trace:

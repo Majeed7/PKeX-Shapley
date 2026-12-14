@@ -5,6 +5,8 @@ from sklearn.metrics.pairwise import rbf_kernel
 
 from .esp import ESPComputer
 
+VALUE_FUNCTIONS = ("neutral_factor", "interventional")
+
 # ---------- Main Explainer Classes ----------
 
 class ProductKernelLocalExplainer:
@@ -249,17 +251,29 @@ class ProductKernelLocalExplainer:
 
 class RBFLocalExplainer(ProductKernelLocalExplainer):
     
-    def __init__(self, model, value_function: str = "observational", esp_method: str = "quadratic", esp_kwargs: dict = None):
+    def __init__(self, model, value_function: str = "neutral_factor", esp_method: str = "quadratic", esp_kwargs: dict = None):
         """
         Initialize the Shapley Value Explainer.
 
         Args:
-            model: A scikit-learn model (GP, SVM or SVR) with RBF kernel
-            value_function: Which value function to use. Options:
-                - "observational" (default): interventional value function
-                  v_x(S) = sum_i alpha_i prod_{j in S} k_j(x_j,x_i_j) prod_{j notin S} nu_j^{(i)}.
-                - "masking": baseline/masking value function v_x(S) = alpha^T k_S(X_S, x_S).
+            model: A fitted scikit-learn model with an RBF kernel: SVR/SVC,
+                GaussianProcessRegressor/GaussianProcessClassifier or KernelRidge.
+            value_function: The cooperative game being explained.
+                - "neutral_factor" (default): the value function of the paper
+                  (Prop. 2). An absent feature's kernel factor is replaced by the
+                  multiplicative identity 1: v_x(S) = alpha^T k_S(X_S, x_S).
+                  Requires no background distribution, sampling or density estimation.
+                - "interventional": an absent feature's kernel factor is replaced
+                  by its empirical marginal mean nu_j^(i) = E_{X_j}[k_j(X_j, x_j^(i))]:
+                  v_x(S) = sum_i alpha_i prod_{j in S} k_j(x_j, x_j^(i)) prod_{j notin S} nu_j^(i).
+                  This equals the interventional value function E[f(x_S, X_{-S})]
+                  when the absent features are independent (Appendix B.1).
+            esp_method: Algorithm for the elementary symmetric polynomials:
+                "quadratic" (default), "chebyshev", "fft" or "fft_log".
+            esp_kwargs: Extra keyword arguments for ESPComputer.
         """
+        if value_function not in VALUE_FUNCTIONS:
+            raise ValueError(f"value_function must be one of {VALUE_FUNCTIONS}, got {value_function!r}")
         super().__init__(model)
         self.gamma = self.get_gamma()
         self.value_function = value_function
@@ -267,19 +281,19 @@ class RBFLocalExplainer(ProductKernelLocalExplainer):
         self.esp_method = esp_method
         self.esp_kwargs = esp_kwargs or {}
 
-        # Keep a copy of the raw model coefficients; we may reweight for observational mode.
+        # Keep a copy of the raw model coefficients; we may reweight for interventional mode.
         self.alpha_raw = self.alpha.copy()
 
         # Precompute nu_j^{(i)} = E_{X_j}[k_j(X_j, x_j^{(i)})] empirically from training set.
-        # Shape: (n_samples, n_features). Used when value_function == 'observational'.
+        # Shape: (n_samples, n_features). Used when value_function == 'interventional'.
         self.nu = self._precompute_nu(self.X_train)
 
-        # For observational value function, reweight alpha as:
-        # 	ilde{alpha}_i = alpha_i * prod_j nu_j^{(i)}.
-        if self.value_function == "observational":
+        # For the interventional value function, reweight alpha as:
+        # tilde{alpha}_i = alpha_i * prod_j nu_j^{(i)}.
+        if self.value_function == "interventional":
             prod_nu = np.prod(self.nu, axis=1)
             self.alpha = self.alpha_raw * prod_nu
-            # Null game under observational: v(empty) = sum_i alpha_i * prod_j nu_j^{(i)}
+            # Null game under interventional: v(empty) = sum_i alpha_i * prod_j nu_j^{(i)}
             self.null_game = float(np.sum(self.alpha))
         else:
             self.alpha = self.alpha_raw
@@ -330,10 +344,10 @@ class RBFLocalExplainer(ProductKernelLocalExplainer):
                 gamma=self.gamma,
             ).squeeze()
 
-            if self.value_function == "observational":
+            if self.value_function == "interventional":
                 # Use transformed kernel vectors: \tilde{k}_j(i) = k_j(i) / nu_j^{(i)}.
-                # Together with alpha reweighting in __init__, this implements
-                # v_x(S) in observational/interventional form via the masking machinery.
+                # Together with alpha reweighting in __init__, this implements the
+                # interventional v_x(S) via the neutral-factor machinery.
                 denom = self.nu[:, j]
                 # Safe divide (RBF is strictly positive, but guard just in case)
                 k_vec = k_vec / np.maximum(denom, 1e-300)
@@ -462,7 +476,7 @@ if __name__ == "__main__":
 
 
     # Initialize the explainer with this model
-    explainer = RBFLocalExplainer(model, value_function="product")
+    explainer = RBFLocalExplainer(model)
 
     # Test instance
     x = X_test[0]  # Instance to explain

@@ -1,9 +1,15 @@
 [project]
 name = "pkexshapley"
 version = "0.1.0"
-description = "Exact Shapley values in polynomial time for product-kernel models (SVM, GP, KRR), MMD and HSIC."
+description = "Amortized linear-time exact Shapley values for product-kernel methods: kernel models (SVM, GP, KRR), MMD and HSIC. Code for the NeurIPS 2026 paper."
 readme = "readme.md"
-authors = [{ name = "Majid Mohammadi" }]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Majid Mohammadi" },
+    { name = "Siu Lun (Alan) Chau" },
+    { name = "Krikamol Muandet" },
+]
 requires-python = ">=3.10"
 keywords = [
     "shapley values",
@@ -33,6 +39,7 @@ dependencies = [
 Homepage = "https://github.com/Majeed7/PKeX-Shapley"
 Repository = "https://github.com/Majeed7/PKeX-Shapley"
 Issues = "https://github.com/Majeed7/PKeX-Shapley/issues"
+Paper = "https://neurips.cc/virtual/2026/loc/paris/poster/149276"
 
 [dependency-groups]
 dev = [
