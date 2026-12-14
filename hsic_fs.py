@@ -33,7 +33,7 @@ from imblearn.under_sampling import RandomUnderSampler
 from ucimlrepo import fetch_ucirepo 
 
 from utils.real_datasets import load_dataset
-from explainer.HSICExplainer import HSICExplainer
+from pkexshapley import HSICExplainer
 import dill
 import sys
 

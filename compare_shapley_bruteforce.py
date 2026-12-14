@@ -7,8 +7,8 @@ from sklearn.datasets import make_regression
 from sklearn.model_selection import train_test_split
 from sklearn.svm import SVR
 
-from explainer.LocalExplainer import RBFLocalExplainer
-from explainer.esp import ESPComputer
+from pkexshapley import RBFLocalExplainer
+from pkexshapley import ESPComputer
 import json
 import os
 

@@ -11,7 +11,7 @@ from sklearn.datasets import make_regression
 from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import RBF
 
-from explainer.LocalExplainer import RBFLocalExplainer
+from pkexshapley import RBFLocalExplainer
 
 # -------------------------------------------------------------
 # Utilities

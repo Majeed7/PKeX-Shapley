@@ -1,18 +1,8 @@
-import numpy as np
-from functools import reduce
-from sklearn.metrics.pairwise import rbf_kernel
 import math
 
 import numpy as np
-from numba import njit, prange
+from sklearn.metrics.pairwise import rbf_kernel
 
-import numpy as np
-from numba import njit, prange
-
-import numpy as np
-import jax
-import jax.numpy as jnp
-from jax import lax
 from .esp import ESPComputer
 
 # ---------- Main Explainer Classes ----------
@@ -60,7 +50,7 @@ class ProductKernelLocalExplainer:
             Array of alpha values required for Shapley value computation.
         """
         if hasattr(self.model, "dual_coef_"):  # For SVM/SVR
-            self.null_game = self.model.intercept_
+            self.null_game = getattr(self.model, "intercept_", 0.0)  # KernelRidge has no intercept
         
             return self.model.dual_coef_.flatten()
         
@@ -417,17 +407,11 @@ class RBFLocalExplainer(ProductKernelLocalExplainer):
         Returns:
             List of Shapley values, one for each feature.
         """
-        
-        import time
-        
-        kernel_vectors = self.compute_kernel_vectors(self.X_train, x).T        
-        # Additional: compute Shapley via reusable ESPComputer for comparison
-        start_time = time.time()
+        kernel_vectors = self.compute_kernel_vectors(self.X_train, x).T
         esp = ESPComputer(method=self.esp_method, **self.esp_kwargs)
         Omega = esp.compute_weight_vectors(kernel_vectors)
         K = np.stack(kernel_vectors, axis=0)
         shapley_values = np.array([self.alpha.dot((K[:,j] - 1) * Omega[:,j]) for j in range(self.d)])
-        print(f"Time taken for ESPComputer Shapley value: {time.time() - start_time} seconds")
 
         return shapley_values
     

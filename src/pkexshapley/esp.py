@@ -408,22 +408,21 @@ class ESPComputer:
         - Uses roots of unity + FFT for degree weights
         - Performs prefix/suffix in log-space with unwrapped phase
         - Recenters per-sample real logs to avoid overflow
-        Returns Omega of shape (d, n).
+        Takes kernel vectors of shape (n, d) and returns Omega of shape (n, d).
         """
         import numpy as np
 
-        # Normalize to (d, n)
+        # Same convention as the other ESP methods: input (n, d), output (n, d).
         if isinstance(kernel_vectors, list):
             kv = np.stack(kernel_vectors, axis=0)
         else:
             kv = np.asarray(kernel_vectors)
-        d, n = kv.shape if kv.shape[0] <= kv.shape[1] else (kv.shape[1], kv.shape[0])
-        if kv.shape != (d, n):
-            kv = kv.T
+        n, d = kv.shape
+        kv = kv.T.astype(float)  # work in (d, n)
 
         # Trivial 1D case
         if d == 1:
-            return np.ones((1, n), dtype=float)
+            return np.ones((n, 1), dtype=float)
 
         # Roots of unity & FFT weights
         D = d - 1
@@ -477,4 +476,4 @@ class ESPComputer:
             result = (scale * tmp).real.astype(np.float64)
             Omega[i] = result
 
-        return Omega
+        return Omega.T

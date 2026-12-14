@@ -1,0 +1,65 @@
+[project]
+name = "pkexshapley"
+version = "0.1.0"
+description = "Exact Shapley values in polynomial time for product-kernel models (SVM, GP, KRR), MMD and HSIC."
+readme = "readme.md"
+authors = [{ name = "Majid Mohammadi" }]
+requires-python = ">=3.10"
+keywords = [
+    "shapley values",
+    "explainable ai",
+    "xai",
+    "kernel methods",
+    "rkhs",
+    "mmd",
+    "hsic",
+    "feature attribution",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "scikit-learn>=1.3",
+    "joblib>=1.2",
+]
+
+[project.urls]
+Homepage = "https://github.com/Majeed7/PKeX-Shapley"
+Repository = "https://github.com/Majeed7/PKeX-Shapley"
+Issues = "https://github.com/Majeed7/PKeX-Shapley/issues"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+# Dependencies of the paper's experiment scripts and demo notebooks.
+# Not part of the published package.
+experiments = [
+    "matplotlib>=3.9",
+    "seaborn>=0.13",
+    "pandas>=2.2",
+    "openpyxl>=3.1",
+    # otherexplainers/gemfix.py uses private shap APIs, so keep shap pinned.
+    "shap==0.47.1",
+    "lime>=0.2.0.1",
+    "ucimlrepo>=0.0.7",
+    "optuna>=4.2",
+    "pyHSICLasso>=1.4.2",
+    "imbalanced-learn>=0.12",
+    "tqdm>=4.67",
+    "dill>=0.3.9",
+    "ipykernel>=6",
+]
+
+[tool.uv]
+default-groups = ["dev", "experiments"]
+
+[build-system]
+requires = ["uv_build>=0.12.13,<0.13.0"]
+build-backend = "uv_build"

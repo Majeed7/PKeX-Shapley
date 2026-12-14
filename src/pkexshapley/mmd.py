@@ -4,11 +4,7 @@ from sklearn.metrics.pairwise import rbf_kernel
 from scipy.spatial.distance import pdist, cdist
 from joblib import Parallel, delayed, parallel_config
 
-try: 
-    from esp import ESPComputer
-except ImportError:
-    from .esp import ESPComputer
-import seaborn as sns
+from .esp import ESPComputer
 
 class MMDExplainer:
     def __init__(self, X, Z, **kwargs):
@@ -276,6 +272,7 @@ if __name__ == "__main__":
     print("MMD Shapley Values:", sv)
     print("Sum of Shapley values:", np.sum(sv))
     import matplotlib.pyplot as plt
+    import seaborn as sns
 
     num_seeds = 50
     all_svs = []

@@ -1,6 +1,6 @@
 import numpy as np
 from scipy.stats import wishart, t
-from explainer.MMDExplainer import MMDExplainer
+from pkexshapley import MMDExplainer
 import matplotlib.pyplot as plt
 import seaborn as sns
 

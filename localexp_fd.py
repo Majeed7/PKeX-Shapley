@@ -11,7 +11,7 @@ import os
 from utils.game_simulation_utils import *
 from utils.real_datasets import load_dataset
 from utils.svm_training import optimize_svm_rbf
-from explainer.LocalExplainer import *
+from pkexshapley import ProductKernelLocalExplainer, RBFLocalExplainer
 
 
 plt.rcParams.update({

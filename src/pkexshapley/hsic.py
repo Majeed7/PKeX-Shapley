@@ -5,10 +5,7 @@ from scipy.spatial.distance import pdist
 from joblib import Parallel, delayed
 from sklearn.utils.multiclass import type_of_target
 
-try:
-    from .esp import ESPComputer
-except ImportError:
-    from esp import ESPComputer
+from .esp import ESPComputer
 
 class HSICExplainer:
     def __init__(self, X, y, **kwargs):
@@ -95,7 +92,7 @@ class HSICExplainer:
         # Baseline (null coalition) value v(∅) = C * (1/n^2) tr(J HLH).
         # With centering, 1^T HLH 1 = 0, so this should be (numerically) ~0.
         ones = np.ones((self.n, 1), dtype=np.float64)
-        self.null_game = float(self.C_total * (ones.T @ self.HLH @ ones) / (self.n**2))
+        self.null_game = float(self.C_total * (ones.T @ self.HLH @ ones).item() / (self.n**2))
 
     def _compute_feature_kernels(self):
         """Compute RBF kernel matrix for each feature using median heuristic.

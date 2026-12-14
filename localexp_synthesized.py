@@ -23,7 +23,7 @@ from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import RBF, WhiteKernel, ConstantKernel
 from scipy.linalg import solve_triangular
 
-from explainer.LocalExplainer import RBFLocalExplainer, ProductKernelLocalExplainer
+from pkexshapley import RBFLocalExplainer, ProductKernelLocalExplainer
 
 plt.rcParams.update({
     'font.size': 12,     # Set default font size

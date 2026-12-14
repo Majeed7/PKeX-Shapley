@@ -8,3 +8,5 @@ bashfiles/
 trained_models/
 .DS_Store
 .ipynb_checkpoints/
+dist/
+*.egg-info/
